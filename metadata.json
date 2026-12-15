@@ -1,0 +1,6 @@
+{
+  "name": "ASCOMP Assistant - Servis Smartphone Android",
+  "description": "Chatbot customer service cerdas dan pelacakan status servis perangkat Smartphone Android di ASCOMP dengan dukungan Google Gemini AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

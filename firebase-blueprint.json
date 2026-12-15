@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Akun staf admin ASCOMP yang terautentikasi untuk mengelola data servis",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Sesi percakapan pelanggan dengan ASCOMP Assistant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "lastMessage": { "type": "string", "maxLength": 4000 }
+      },
+      "required": ["id", "title"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Pesan dalam percakapan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "maxLength": 8000 },
+        "timestamp": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "role", "text", "timestamp"]
+    },
+    "ServiceRecord": {
+      "title": "ServiceRecord",
+      "description": "Data status servis Smartphone Android di ASCOMP",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "receiptNumber": { "type": "string", "maxLength": 30 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 25 },
+        "deviceType": { "type": "string", "enum": ["Smartphone"] },
+        "deviceModel": { "type": "string", "maxLength": 100 },
+        "issueDescription": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu Antrean", "Sedang Dicek", "Dalam Perbaikan", "Selesai & Siap Diambil"]
+        },
+        "estimatedCost": { "type": "string", "maxLength": 80 },
+        "estimatedTime": { "type": "string", "maxLength": 50 },
+        "technicianNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["receiptNumber", "customerName", "deviceModel", "status"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": "AdminUser",
+      "description": "Daftar UID admin terotorisasi"
+    },
+    "/chats/{chatId}": {
+      "schema": "ChatSession",
+      "description": "Daftar riwayat sesi percakapan"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Pesan riwayat percakapan"
+    },
+    "/services/{serviceId}": {
+      "schema": "ServiceRecord",
+      "description": "Data pelacakan status servis perangkat"
+    }
+  }
+}

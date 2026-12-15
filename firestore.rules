@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // =========================================================================
+    // Default deny all unknown paths
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Auth & Role Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == 'OyDIwjyPEfS5XfA8lrd8y9oec3T2' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email == 'hamidalfiansyah120405@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    // =========================================================================
+    // Domain Validators
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestampStr(ts) {
+      return ts is string && ts.size() <= 64;
+    }
+
+    function isValidChatSession(data) {
+      return data.keys().hasAll(['id', 'title'])
+        && data.keys().hasOnly(['id', 'title', 'createdAt', 'updatedAt', 'lastMessage'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 120
+        && (!('createdAt' in data) || isValidTimestampStr(data.createdAt))
+        && (!('updatedAt' in data) || isValidTimestampStr(data.updatedAt))
+        && (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 4000));
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['id', 'role', 'text', 'timestamp'])
+        && data.keys().hasOnly(['id', 'role', 'text', 'timestamp', 'serviceData', 'suggestions'])
+        && data.id is string && data.id.size() <= 128
+        && data.role in ['user', 'assistant']
+        && data.text is string && data.text.size() <= 8000
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && (!('suggestions' in data) || (data.suggestions is list && data.suggestions.size() <= 10));
+    }
+
+    function isValidServiceRecord(data) {
+      return data.keys().hasAll(['receiptNumber', 'customerName', 'deviceModel', 'status'])
+        && data.keys().hasOnly([
+          'id', 'receiptNumber', 'customerName', 'customerPhone',
+          'deviceType', 'deviceModel', 'issueDescription', 'status',
+          'estimatedCost', 'estimatedTime', 'technicianNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && (!('id' in data) || (data.id is string && data.id.size() <= 128))
+        && data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 30
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 25))
+        && (!('deviceType' in data) || data.deviceType == 'Smartphone')
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 100
+        && (!('issueDescription' in data) || (data.issueDescription is string && data.issueDescription.size() <= 500))
+        && data.status in ['Menunggu Antrean', 'Sedang Dicek', 'Dalam Perbaikan', 'Selesai & Siap Diambil']
+        && (!('estimatedCost' in data) || (data.estimatedCost is string && data.estimatedCost.size() <= 80))
+        && (!('estimatedTime' in data) || (data.estimatedTime is string && data.estimatedTime.size() <= 50))
+        && (!('technicianNotes' in data) || (data.technicianNotes is string && data.technicianNotes.size() <= 500))
+        && (!('createdAt' in data) || isValidTimestampStr(data.createdAt))
+        && (!('updatedAt' in data) || isValidTimestampStr(data.updatedAt));
+    }
+
+    // =========================================================================
+    // Collections
+    // =========================================================================
+    // Admin directory: users can only read their own admin membership; writes managed via Firebase Console/Admin SDK
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // Chat sessions and messages: customer chat persistence without login gate
+    match /chats/{chatId} {
+      allow list: if true;
+      allow get, delete: if isValidId(chatId);
+      allow create, update: if isValidId(chatId) && isValidChatSession(request.resource.data);
+
+      match /messages/{messageId} {
+        allow list: if isValidId(chatId);
+        allow get, delete: if isValidId(chatId) && isValidId(messageId);
+        allow create, update: if isValidId(chatId) && isValidId(messageId) && isValidChatMessage(request.resource.data);
+      }
+    }
+
+    // Services tracking:
+    // - Customer status lookup remains readable
+    // - Create, update, and delete are strictly restricted to authenticated admin accounts
+    match /services/{serviceId} {
+      allow list: if true;
+      allow get: if isValidId(serviceId);
+      allow create: if isAdmin() && isValidId(serviceId) && isValidServiceRecord(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(serviceId)
+        && isValidServiceRecord(request.resource.data)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'id', 'receiptNumber', 'customerName', 'customerPhone',
+          'deviceType', 'deviceModel', 'issueDescription', 'status',
+          'estimatedCost', 'estimatedTime', 'technicianNotes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+  }
+}
